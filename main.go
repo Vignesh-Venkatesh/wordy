@@ -13,12 +13,39 @@ type Options struct {
 	words bool
 }
 
-// number of lines
-func lines(file string) int64 {
+// number of words
+func words(file string) (int64, error) {
 	f, err := os.Open(file)
 	if err != nil {
-		fmt.Printf("wordy: %s: No such file", file)
-		return -1
+		err := fmt.Errorf("\nwordy: %s: No such file", file)
+		return -1, err
+	}
+	defer f.Close()
+
+	reader := bufio.NewReader(f)
+
+	var numWords int64
+
+	for {
+		line, err := reader.ReadString('\n')
+
+		words := strings.Fields(line)
+		numWords += int64(len(words))
+
+		if err != nil {
+			break
+		}
+	}
+
+	return numWords, nil
+}
+
+// number of lines
+func lines(file string) (int64, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		err := fmt.Errorf("\nwordy: %s: No such file", file)
+		return -1, err
 	}
 	defer f.Close()
 
@@ -33,37 +60,42 @@ func lines(file string) int64 {
 		numLines += 1
 	}
 
-	return numLines
+	return numLines, nil
 }
 
 // number of bytes
-func bytes(file string) int64 {
+func bytes(file string) (int64, error) {
 	fileInfo, err := os.Stat(file)
 	if err != nil {
-		fmt.Printf("wordy: %s: No such file", file)
-		return -1
+		err := fmt.Errorf("\nwordy: %s: No such file", file)
+		return -1, err
 	}
 
-	return fileInfo.Size()
+	return fileInfo.Size(), nil
 }
 
 // display info
 func displayInfo(files []string, options Options) {
 	for _, file := range files {
-		var output string
-
-		// bytes
-		if options.bytes {
-			output += fmt.Sprintf(" %d ", bytes(file))
+		bytesCount, err := bytes(file)
+		linesCount, err := lines(file)
+		wordsCount, err := words(file)
+		if err != nil {
+			fmt.Printf("%s: %v\n", file, err)
+			continue
 		}
 
-		// lines
 		if options.lines {
-			output += fmt.Sprintf(" %d ", lines(file))
+			fmt.Printf("%d ", linesCount)
+		}
+		if options.words {
+			fmt.Printf("%d ", wordsCount)
+		}
+		if options.bytes {
+			fmt.Printf("%d ", bytesCount)
 		}
 
-		output += fmt.Sprintf("%s\n", file)
-		fmt.Print(output)
+		fmt.Printf("%s\n", file)
 	}
 }
 
